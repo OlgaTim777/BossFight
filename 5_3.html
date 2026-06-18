@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактор игры: Битва с Боссом PRO MAX + i18n</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1e1e24; --text-main: #e0e0e0;
+            --accent: #00ffcc; --accent-hover: #00e6b8; --border: #333;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg-color); color: var(--text-main); margin: 0;
+        display: flex; height: 100vh; overflow: hidden; }
+        .editor-sidebar { width: 500px; background-color: var(--panel-bg);
+        border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; box-sizing: border-box;
+        }
+        .preview-section { flex-grow: 1; display: flex; flex-direction: column; padding: 20px;
+        background: radial-gradient(circle at center, #2a2a35 0%, #121212 100%); }
+        h2 { color: var(--accent);
+        margin-top: 0; text-transform: uppercase; letter-spacing: 1px; font-size: 18px; }
+        h3 { font-size: 13px;
+        border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-top: 25px; color: #aaa; text-transform: uppercase;
+        }
+        h4 { margin: 10px 0 5px 0; font-size: 12px; color: #fff;
+        border-left: 2px solid var(--accent); padding-left: 5px; text-transform: uppercase; }
+        .form-group { margin-bottom: 12px;
+        }
+        label { display: block; margin-bottom: 5px; font-size: 11px; color: #888; text-transform: uppercase;
+        }
+        input[type="text"], input[type="number"], input[type="color"], textarea, select { width: 100%; padding: 8px; background: #2a2a35;
+        border: 1px solid var(--border); color: white; border-radius: 4px; box-sizing: border-box; font-family: inherit;
+        }
+        input[type="range"] { width: 100%; accent-color: var(--accent);
+        }
+        .btn { background-color: var(--accent); color: #000; border: none; padding: 10px; cursor: pointer;
+        font-weight: bold; border-radius: 5px; width: 100%; text-transform: uppercase; transition: 0.3s; margin-bottom: 10px;
+        }
+        .btn:hover { background-color: var(--accent-hover); box-shadow: 0 0 15px var(--accent);
+        }
+        #preview-container { flex-grow: 1; border: 2px dashed var(--border); border-radius: 10px; margin-bottom: 15px;
+        background: #000; position: relative; }
+        iframe { width: 100%; height: 100%; border: none;
+        }
+        #output-code { height: 60px; background: #0d0d0d; color: #00ffcc; font-family: monospace; margin-bottom: 10px;
+        width: 100%; resize: none; border: 1px solid var(--border); padding: 5px;
+        }
+        .flex-row { display: flex; gap: 8px; align-items: center;
+        }
+        .flex-row > div { flex: 1;
+        }
+        .info-box { background: rgba(0,255,204,0.1); padding: 8px; border-radius: 5px; border-left: 3px solid var(--accent);
+        font-size: 11px; margin-bottom: 15px; }
+        input[type="checkbox"] { accent-color: var(--accent); cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="editor-sidebar">
+        <h2><span data-i18n="editorTitle">Редактор PRO MAX</span> 
+            <div class="flex-row" style="margin-top:10px;">
+                <button class="btn" style="font-size:10px; margin:0;"
+                id="btn-save">JSON Save</button>
+                <button class="btn" style="font-size:10px; margin:0;"
+                onclick="document.getElementById('file-load').click()">JSON Load</button>
+                <input type="file" id="file-load" style="display:none" accept=".json">
+            </div>
+        </h2>
+        
+        <div class="form-group" style="background:#222; padding:10px; border-radius:5px;">
+            <label style="color:var(--accent);">🌍 Язык / Language</label>
+            <select id="lang-select">
+                <option value="ru" selected>Русский</option>
+                <option value="en">English</option>
+                <option value="de">Deutsch</option>
+                <option value="fr">Français</option>
+                <option value="zh">中文</option>
+            </select>
+        </div>
+
+        <div class="info-box" data-i18n="infoDrag">В режиме Дизайна элементы можно перетаскивать.
+        Рамки, шрифты и цвета настраиваются индивидуально.</div>
+
+        <h3 data-i18n="baseSet">Базовые настройки</h3>
+        <div class="form-group"><label data-i18n="gameBg">Фон игры</label><input type="file" id="inp-bg-img" accept="image/*"></div>
+        <div class="flex-row">
+            <div class="form-group"><label data-i18n="ptsCor">Баллы (+)</label><input type="number" id="pts-correct" value="1" min="1"></div>
+            <div class="form-group"><label data-i18n="ptsWr">Баллы (-)</label><input type="number" id="pts-wrong" value="1" min="1"></div>
+        </div>
+        <div class="form-group">
+            <label data-i18n="timerBase">Таймер (игры)</label>
+            <div class="flex-row">
+                <label class="flex-row" style="font-size:10px; color:#fff; cursor:pointer;"><input type="checkbox" id="timer-countdown"> <span data-i18n="countdown">Обратный отсчет</span></label>
+                <input type="number" id="timer-sec" value="60">
+            </div>
+        </div>
+        
+        <h3 data-i18n="mechDamage">Механика Урона</h3>
+        <div class="form-group">
+            <select id="shrink-base">
+                <option value="q" data-i18n="shrinkQ">По количеству заданий</option>
+                <option value="t" data-i18n="shrinkT">По времени таймера</option>
+            </select>
+        </div>
+
+        <h3 data-i18n="startScreen">Стартовый Экран</h3>
+        <div class="form-group"><label>Слоган</label><input type="text" id="start-title" value="ГОТОВ К БИТВЕ?"></div>
+        <div class="form-group"><label>Кнопка Старт</label><input type="text" id="start-btn-text" value="НАЧАТЬ БОЙ"></div>
+
+        <h3 data-i18n="audioSet">Аудио (до 1МБ)</h3>
+        <div class="form-group"><label>Музыка</label><input type="file" id="inp-bgm" accept="audio/*"></div>
+        <div class="form-group"><label>Звук: Верно</label><input type="file" id="inp-snd-correct" accept="audio/*"></div>
+        <div class="form-group"><label>Звук: Ошибка</label><input type="file" id="inp-snd-wrong" accept="audio/*"></div>
+
+        <h3 data-i18n="contentSet">Контент</h3>
+        <div class="form-group"><label>Задания</label><textarea id="inp-questions" rows="3">Cat&#10;Dog&#10;Apple</textarea></div>
+        <div class="form-group"><label>Верные ответы</label><textarea id="inp-correct" rows="3">Кот&#10;Собака&#10;Яблоко</textarea></div>
+        <div class="form-group"><label>Ложные (по 2 через запятую! Строка = заданию)</label><textarea id="inp-wrong" rows="3">Птица, Рыба&#10;Груша, Корова&#10;Банан, Мышь</textarea></div>
+
+        <h3 data-i18n="heroSet">Герой</h3>
+        <div class="form-group"><label>Картинка Героя</label><input type="file" id="inp-hero-img" accept="image/*"></div>
+        <div class="flex-row">
+            <div class="form-group"><label>Имя: Цвет</label><input type="color" id="h-name-color" value="#ffffff"></div>
+            <div class="form-group"><label>Имя: Шрифт</label>
+                <select id="h-name-font">
+                    <option value="Montserrat">Montserrat</option><option value="Arial">Arial</option><option value="Comic Sans MS">Comic Sans</option><option value="Impact">Impact</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Размер (px)</label><input type="number" id="h-name-size" value="16"></div>
+        </div>
+        <div class="flex-row">
+            <div class="form-group"><label>Размер Героя (%)</label><input type="range" id="hero-size" min="10" max="100" value="30"></div>
+            <div class="form-group"><label>Скорость снаряда (сек)</label><input type="number" id="h-proj-speed" value="0.4" step="0.1" min="0.1"></div>
+        </div>
+        
+        <h4>Удар Героя</h4>
+        <div class="form-group"><label>Снаряд Героя</label><input type="file" id="inp-h-proj" accept="image/*"></div>
+        <div class="flex-row">
+             <div class="form-group"><label>Цвет</label><input type="color" id="h-proj-color" value="#00ffcc"></div>
+             <div class="form-group"><label>Размер (%)</label><input type="range" id="h-proj-size" min="2" max="30" value="8"></div>
+        </div>
+
+        <h3 data-i18n="bossSet">Босс</h3>
+        <div class="form-group"><label>Картинка Босса</label><input type="file" id="inp-boss-img" accept="image/*"></div>
+        <div class="flex-row">
+            <div class="form-group"><label>Имя: Цвет</label><input type="color" id="b-name-color" value="#ffffff"></div>
+            <div class="form-group"><label>Имя: Шрифт</label>
+                <select id="b-name-font">
+                    <option value="Montserrat">Montserrat</option><option value="Arial">Arial</option><option value="Comic Sans MS">Comic Sans</option><option value="Impact">Impact</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Размер (px)</label><input type="number" id="b-name-size" value="16"></div>
+        </div>
+        <div class="flex-row">
+            <div class="form-group"><label>Размер Босса (%)</label><input type="range" id="boss-size" min="10" max="100" value="40"></div>
+            <div class="form-group"><label>Скорость снаряда (сек)</label><input type="number" id="b-proj-speed" value="0.4" step="0.1" min="0.1"></div>
+        </div>
+
+        <h4>Удар Босса</h4>
+        <div class="form-group"><label>Снаряд Босса</label><input type="file" id="inp-b-proj" accept="image/*"></div>
+        <div class="flex-row">
+             <div class="form-group"><label>Цвет</label><input type="color" id="b-proj-color" value="#ff0055"></div>
+            <div class="form-group"><label>Размер (%)</label><input type="range" id="b-proj-size" min="2" max="30" value="10"></div>
+        </div>
+
+        <h3 data-i18n="uiDesign">UI (Шкалы, Таймер, Звук)</h3>
+        <div class="flex-row">
+            <label style="color:#fff; font-size:11px;"><input type="checkbox" id="show-bars-border" checked> Рамки шкал</label>
+            <label style="color:#fff; font-size:11px;"><input type="checkbox" id="show-timer-border" checked> Рамка таймера</label>
+        </div>
+        <div class="form-group" style="margin-top:10px;"><label>Таймер (Картинка-фон)</label><input type="file" id="inp-ui-timer-img" accept="image/*"></div>
+        <div class="form-group"><label>Счетчик Баллов (Фон)</label><input type="file" id="inp-ui-score-img" accept="image/*"></div>
+        <div class="form-group"><label>Сама Шкала прогресса</label><input type="file" id="inp-ui-bar-img" accept="image/*"></div>
+        <div class="flex-row">
+             <div class="form-group"><label>Ширина Шкал (px)</label><input type="number" id="bars-width" value="150"></div>
+             <div class="form-group"><label>Размер Таймера (scale)</label><input type="number" id="timer-scale" value="1" step="0.1"></div>
+        </div>
+
+        <h3 data-i18n="qDesign">Дизайн Заданий и Ответов</h3>
+        <div class="form-group"><label style="color:#fff; font-size:11px;"><input type="checkbox" id="show-q-border" checked> Рамка блока заданий</label></div>
+        <div class="form-group"><label>Плашка заданий (Фон)</label><input type="file" id="inp-q-bg" accept="image/*"></div>
+        <div class="form-group"><label>Ширина блока заданий (px)</label><input type="number" id="q-width" value="300"></div>
+        
+        <h4>Текст Задания</h4>
+        <div class="flex-row">
+            <div class="form-group"><label>Цвет</label><input type="color" id="q-color" value="#ffffff"></div>
+            <div class="form-group"><label>Шрифт</label>
+                <select id="q-font"><option value="Montserrat">Montserrat</option><option value="Arial">Arial</option><option value="Comic Sans MS">Comic Sans</option></select>
+            </div>
+            <div class="form-group"><label>Размер (px)</label><input type="number" id="q-size" value="24"></div>
+        </div>
+        <h4>Текст Ответов (Кнопки)</h4>
+        <div class="flex-row">
+            <div class="form-group"><label>Цвет</label><input type="color" id="a-color" value="#ffffff"></div>
+            <div class="form-group"><label>Шрифт</label>
+                <select id="a-font"><option value="Montserrat">Montserrat</option><option value="Arial">Arial</option><option value="Comic Sans MS">Comic Sans</option></select>
+            </div>
+            <div class="form-group"><label>Размер (px)</label><input type="number" id="a-size" value="16"></div>
+        </div>
+
+        <h3 data-i18n="feedbackSet">Финальный Фидбек</h3>
+        <h4>Победа Героя</h4>
+        <div class="form-group"><label>Слоган</label><input type="text" id="win-text" value="🏆 ГЕРОЙ ПОБЕДИЛ! 🎉"></div>
+        <div class="flex-row">
+            <div class="form-group"><label>Цвет</label><input type="color" id="win-color" value="#ffff00"></div>
+            <div class="form-group"><label>Шрифт</label><select id="win-font"><option value="Montserrat">Montserrat</option><option value="Impact">Impact</option></select></div>
+            <div class="form-group"><label>Размер (px)</label><input type="number" id="win-size" value="48"></div>
+        </div>
+        <h4>Победа Босса</h4>
+        <div class="form-group"><label>Слоган</label><input type="text" id="lose-text" value="💀 БОСС СОКРУШИЛ ВАС! 😭"></div>
+        <div class="flex-row">
+            <div class="form-group"><label>Цвет</label><input type="color" id="lose-color" value="#ff0000"></div>
+            <div class="form-group"><label>Шрифт</label><select id="lose-font"><option value="Montserrat">Montserrat</option><option value="Impact">Impact</option></select></div>
+            <div class="form-group"><label>Размер (px)</label><input type="number" id="lose-size" value="48"></div>
+        </div>
+
+        <div style="display:none;">
+            <input type="number" id="hero-x" value="5"><input type="number" id="hero-y" value="50">
+            <input type="number" id="boss-x" value="80"><input type="number" id="boss-y" value="50">
+            <input type="number" id="ui-hero-x" value="2"><input type="number" id="ui-hero-y" value="2">
+            <input type="number" id="ui-boss-x" value="80"><input type="number" id="ui-boss-y" value="2">
+            <input type="number" id="ui-timer-x" value="45"><input type="number" id="ui-timer-y" value="2">
+            <input type="number" id="ui-vol-x" value="45"><input type="number" id="ui-vol-y" value="90">
+            <input type="number" id="q-x" value="50"><input type="number" id="q-y" value="85">
+        </div>
+    </div>
+
+    <div class="preview-section">
+        <div class="flex-row" style="margin-bottom:10px">
+            <label><input type="radio" name="mode" value="design" checked> Режим Дизайна (Drag & Drop)</label>
+            <label><input type="radio" name="mode" value="play"> Режим Игры</label>
+        </div>
+        <div id="preview-container">
+            <iframe id="game-preview"></iframe>
+        </div>
+        <textarea id="output-code" readonly placeholder="Здесь появится код для Genially..."></textarea>
+        
+        <div class="flex-row">
+            <button class="btn" id="copy-btn">Копировать iframe</button>
+            <button class="btn" id="download-html-btn" style="background-color: #ff0055; color: white;">Скачать игру (HTML)</button>
+        </div>
+    </div>
+
+    <script>
+        // --- I18N DICTIONARY ---
+        const i18n = {
+            ru: { editorTitle:"Редактор PRO MAX", infoDrag:"В режиме Дизайна элементы можно перетаскивать. Рамки, шрифты и цвета настраиваются индивидуально.", baseSet:"Базовые настройки", gameBg:"Фон игры", ptsCor:"Баллы (+)", ptsWr:"Баллы (-)", timerBase:"Таймер", countdown:"Обратный отсчет", mechDamage:"Механика Урона", startScreen:"Стартовый Экран", audioSet:"Аудио", contentSet:"Контент", heroSet:"Герой", bossSet:"Босс", uiDesign:"UI (Шкалы, Таймер, Звук)", qDesign:"Дизайн Заданий и Ответов", feedbackSet:"Финальный Фидбек", hero:"ГЕРОЙ", boss:"БОСС", result:"Итог битвы:" },
+            en: { editorTitle:"Editor PRO MAX", infoDrag:"In Design mode, elements are draggable. Borders, fonts, and colors are customizable.", baseSet:"Base Settings", gameBg:"Game Background", ptsCor:"Points (+)", ptsWr:"Points (-)", timerBase:"Timer", countdown:"Countdown", mechDamage:"Damage Mechanics", startScreen:"Start Screen", audioSet:"Audio", contentSet:"Content", heroSet:"Hero", bossSet:"Boss", uiDesign:"UI (Bars, Timer, Vol)", qDesign:"Q&A Design", feedbackSet:"Final Feedback", hero:"HERO", boss:"BOSS", result:"Battle Result:" },
+            de: { editorTitle:"Editor PRO MAX", infoDrag:"Im Design-Modus sind Elemente ziehbar. Rahmen, Schriftarten und Farben anpassbar.", baseSet:"Grundeinstellungen", gameBg:"Spielhintergrund", ptsCor:"Punkte (+)", ptsWr:"Punkte (-)", timerBase:"Timer", countdown:"Countdown", mechDamage:"Schadensmechanik", startScreen:"Startbildschirm", audioSet:"Audio", contentSet:"Inhalt", heroSet:"Held", bossSet:"Boss", uiDesign:"UI (Balken, Timer, Vol)", qDesign:"F&A Design", feedbackSet:"Endgültiges Feedback", hero:"HELD", boss:"BOSS", result:"Kampfergebnis:" },
+            fr: { editorTitle:"Éditeur PRO MAX", infoDrag:"En mode Design, les éléments sont déplaçables. Bordures, polices et couleurs personnalisables.", baseSet:"Paramètres de Base", gameBg:"Fond du Jeu", ptsCor:"Points (+)", ptsWr:"Points (-)", timerBase:"Minuteur", countdown:"Compte à rebours", mechDamage:"Mécanique de Dégâts", startScreen:"Écran de Démarrage", audioSet:"Audio", contentSet:"Contenu", heroSet:"Héros", bossSet:"Boss", uiDesign:"UI (Barres, Minuteur, Vol)", qDesign:"Design Q&R", feedbackSet:"Feedback Final", hero:"HÉROS", boss:"BOSS", result:"Résultat du combat:" },
+            zh: { editorTitle:"编辑器 PRO MAX", infoDrag:"在设计模式下，元素是可拖动的。边框、字体和颜色可自定义。", baseSet:"基本设置", gameBg:"游戏背景", ptsCor:"分数 (+)", ptsWr:"分数 (-)", timerBase:"计时器", countdown:"倒计时", mechDamage:"伤害机制", startScreen:"开始屏幕", audioSet:"音频", contentSet:"内容", heroSet:"英雄", bossSet:"首领", uiDesign:"UI (进度条, 计时器, 音量)", qDesign:"问答设计", feedbackSet:"最终反馈", hero:"英雄", boss:"首领", result:"战斗结果:" }
+        };
+
+        function updateEditorLang() {
+            const lang = document.getElementById('lang-select').value;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if(i18n[lang] && i18n[lang][key]) el.innerText = i18n[lang][key];
+            });
+            updatePreview(); 
+        }
+        document.getElementById('lang-select').addEventListener('change', updateEditorLang);
+
+        let assets = {
+            hero: "https://via.placeholder.com/150/00ffcc/000000?text=HERO", boss: "https://via.placeholder.com/200/ff0055/000000?text=BOSS",
+            hProj: "https://via.placeholder.com/50/ffffff/000000?text=*", bProj: "https://via.placeholder.com/50/ffffff/000000?text=*",
+            bg: "", bgm: "", sndCor: "", sndWr: "", uiTimer: "", uiScore: "", uiBar: "", qBg: ""
+        };
+
+        function handleFileUpload(inputId, assetKey) {
+            document.getElementById(inputId).addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) { assets[assetKey] = event.target.result; updatePreview(); };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        handleFileUpload('inp-hero-img', 'hero'); handleFileUpload('inp-boss-img', 'boss');
+        handleFileUpload('inp-h-proj', 'hProj'); handleFileUpload('inp-b-proj', 'bProj');
+        handleFileUpload('inp-bg-img', 'bg'); handleFileUpload('inp-bgm', 'bgm');
+        handleFileUpload('inp-snd-correct', 'sndCor'); handleFileUpload('inp-snd-wrong', 'sndWr');
+        handleFileUpload('inp-ui-timer-img', 'uiTimer'); handleFileUpload('inp-ui-score-img', 'uiScore'); 
+        handleFileUpload('inp-ui-bar-img', 'uiBar'); handleFileUpload('inp-q-bg', 'qBg');
+
+        window.addEventListener('message', (e) => {
+            if(e.data && e.data.type === 'updatePos') {
+                let el = document.getElementById(e.data.id + '-x');
+                if(el) {
+                    document.getElementById(e.data.id + '-x').value = e.data.x;
+                    document.getElementById(e.data.id + '-y').value = e.data.y;
+                    updateOutputCodeOnly();
+                }
+            }
+        });
+
+        document.querySelectorAll('input:not([type="file"]), textarea, select').forEach(el => { el.addEventListener('input', updatePreview); });
+        document.querySelectorAll('input[name="mode"]').forEach(el => { el.addEventListener('change', updatePreview); });
+
+        function getVal(id) {
+            const el = document.getElementById(id);
+            if(el.type === 'checkbox') return el.checked;
+            return el.value;
+        }
+
+        function generateGameHTML(isDesignMode) {
+            const questions = getVal('inp-questions').split('\n').filter(t => t.trim());
+            const correct = getVal('inp-correct').split('\n').filter(t => t.trim());
+            const wrong = getVal('inp-wrong').split('\n').filter(t => t.trim());
+            const maxScore = questions.length * Math.max(getVal('pts-correct'), getVal('pts-wrong'));
+            const bgStyle = assets.bg ? `background-image: url('${assets.bg}'); background-size: cover;` : `background: transparent;`;
+            
+            const lang = getVal('lang-select');
+            const lText = i18n[lang] || i18n['ru'];
+
+            return `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap');
+        body { margin: 0; overflow: hidden; font-family: 'Montserrat', sans-serif; color: white; width: 100vw; height: 100vh; ${bgStyle} background-position: center; background-repeat: no-repeat;}
+        .drag-item { position: absolute; ${isDesignMode ? 'cursor: move; border: 2px dashed rgba(255,255,255,0.5) !important;' : ''} }
+        ${isDesignMode ? '.drag-item:hover { border-color: #00ffcc !important; background: rgba(0,255,204,0.1); }' : ''}
+
+        /* UI Scores & Bars */
+        .score-box { background: ${assets.uiScore ? `url('${assets.uiScore}') center/cover` : 'rgba(0,0,0,0.6)'}; padding: 10px 20px; border-radius: 10px; border: ${getVal('show-bars-border') ? '2px solid' : 'none'}; text-align: center; width: ${getVal('bars-width')}px; }
+        #ui-hero { border-color: #00ffcc; left: ${getVal('ui-hero-x')}%; top: ${getVal('ui-hero-y')}%; }
+        #ui-boss { border-color: #ff0055; left: ${getVal('ui-boss-x')}%; top: ${getVal('ui-boss-y')}%; }
+        
+        .name-hero-style { color: ${getVal('h-name-color')}; font-family: '${getVal('h-name-font')}', sans-serif; font-size: ${getVal('h-name-size')}px; }
+        .name-boss-style { color: ${getVal('b-name-color')}; font-family: '${getVal('b-name-font')}', sans-serif; font-size: ${getVal('b-name-size')}px; }
+
+        .progress-bar { width: 100%; height: 15px; border-radius: 10px; margin-top: 5px; overflow: hidden; background: ${assets.uiBar ? `url('${assets.uiBar}') center/cover` : '#333'}; }
+        .progress-fill { height: 100%; width: 0%; transition: width 0.5s ease; }
+        #hero-fill { background: #00ffcc; } #boss-fill { background: #ff0055; }
+        
+        #ui-timer { left: ${getVal('ui-timer-x')}%; top: ${getVal('ui-timer-y')}%; font-size: 28px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #fff; background: ${assets.uiTimer ? `url('${assets.uiTimer}') center/cover` : 'rgba(0,0,0,0.5)'}; padding: 5px 15px; border-radius: 10px; border: ${getVal('show-timer-border') ? '2px solid #fff' : 'none'}; transform: scale(${getVal('timer-scale')}); transform-origin: top left; }
+
+        /* Volume Control */
+        #ui-vol { left: ${getVal('ui-vol-x')}%; top: ${getVal('ui-vol-y')}%; display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,0.5); padding: 5px 10px; border-radius: 20px; z-index: 50; }
+        #ui-vol input[type="range"] { width: 80px; accent-color: #00ffcc; cursor: pointer; }
+
+        /* Start Screen */
+        #start-screen { display: ${isDesignMode ? 'none' : 'flex'}; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+        #start-screen h1 { color: var(--accent); font-size: 40px; margin-bottom: 20px; }
+        .name-inputs { display: flex; gap: 20px; margin-bottom: 30px; }
+        .name-inputs input { padding: 15px; font-size: 20px; text-align: center; border-radius: 10px; border: 2px solid #555; background: #222; color: #fff; }
+        .start-btn { background: #00ffcc; padding: 15px 40px; font-size: 24px; font-weight: bold; border: none; border-radius: 10px; cursor: pointer; }
+        #start-countdown { font-size: 120px; color: #00ffcc; display: none; }
+
+        /* Characters & Animations */
+        .character { z-index: 5; }
+        .character img { width: 100%; height: auto; object-fit: contain; pointer-events: none; }
+        
+        /* RESTORED: Floating Animations */
+        #hero img { animation: floatIdle 2s infinite ease-in-out; }
+        #boss img { animation: floatIdle 2.5s infinite ease-in-out; }
+        @keyframes floatIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+
+        #hero { width: ${getVal('hero-size')}%; left: ${getVal('hero-x')}%; top: ${getVal('hero-y')}%; transform: translate(-50%, -50%); transition: left 0.5s ease, width 0.4s ease; }
+        #boss { width: ${getVal('boss-size')}%; left: ${getVal('boss-x')}%; top: ${getVal('boss-y')}%; transform: translate(-50%, -50%); transition: left 0.5s ease, width 0.4s ease; }
+
+        .flinch { animation: flinchAnim 0.4s ease-in-out !important; }
+        @keyframes flinchAnim { 0%, 100% { transform: translate(-50%, -50%) rotate(0deg); } 25% { transform: translate(-55%, -50%) rotate(-15deg); } 50% { transform: translate(-45%, -50%) rotate(15deg); } 75% { transform: translate(-55%, -50%) rotate(-15deg); } }
+
+        /* Projectiles */
+        .projectile { position: absolute; z-index: 15; transform: translate(-50%, -50%); pointer-events: none; }
+        .explosion { position: absolute; transform: translate(-50%, -50%); width: 20px; height: 20px; border-radius: 50%; z-index: 20; animation: explodeAnim 0.4s ease-out forwards; }
+        @keyframes explodeAnim { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.9; } 100% { transform: translate(-50%, -50%) scale(12); opacity: 0; } }
+
+        /* Questions Box */
+        #q-container { left: ${getVal('q-x')}%; top: ${getVal('q-y')}%; transform: translate(-50%, -50%); background: ${assets.qBg ? `url('${assets.qBg}') center/cover` : 'rgba(0, 0, 0, 0.8)'}; border: ${getVal('show-q-border') ? '2px solid #555' : 'none'}; border-radius: 15px; padding: 20px; text-align: center; z-index: 20; width: ${getVal('q-width')}px; box-sizing: border-box; }
+        #question-text { color: ${getVal('q-color')}; font-family: '${getVal('q-font')}', sans-serif; font-size: ${getVal('q-size')}px; margin-bottom: 20px; }
+        .answers-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+        .ans-btn { background: rgba(34,34,34,0.9); color: ${getVal('a-color')}; font-family: '${getVal('a-font')}', sans-serif; border: 1px solid #555; padding: 10px 20px; border-radius: 8px; font-size: ${getVal('a-size')}px; cursor: pointer; pointer-events: ${isDesignMode ? 'none' : 'auto'}; }
+        .ans-btn:hover { background: #444; transform: scale(1.05); }
+
+        #feedback { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+        #fb-title { margin-bottom:10px; }
+    </style>
+</head>
+<body>
+    <audio id="audio-bgm" src="${assets.bgm}" loop></audio>
+    <audio id="audio-cor" src="${assets.sndCor}"></audio>
+    <audio id="audio-wr" src="${assets.sndWr}"></audio>
+
+    <div id="start-screen">
+        <h1 id="start-title-disp">${getVal('start-title')}</h1>
+        <div class="name-inputs" id="start-form">
+            <input type="text" id="name-hero" placeholder="${lText.hero}" value="${lText.hero}">
+            <input type="text" id="name-boss" placeholder="${lText.boss}" value="${lText.boss}">
+        </div>
+        <button class="start-btn" id="start-btn">${getVal('start-btn-text')}</button>
+        <div id="start-countdown">5</div>
+    </div>
+
+    <div class="drag-item score-box" id="ui-hero" data-editor-id="ui-hero">
+        <div class="name-hero-style"><span id="disp-name-hero">${lText.hero}</span>: <span id="h-score">0</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="hero-fill"></div></div>
+    </div>
+    
+    <div class="drag-item" id="ui-timer" data-editor-id="ui-timer">${getVal('timer-countdown') ? getVal('timer-sec') : '0'}</div>
+    
+    <div class="drag-item score-box" id="ui-boss" data-editor-id="ui-boss">
+        <div class="name-boss-style"><span id="disp-name-boss">${lText.boss}</span>: <span id="b-score">0</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="boss-fill"></div></div>
+    </div>
+
+    <div class="drag-item" id="ui-vol" data-editor-id="ui-vol">
+        🔊 <input type="range" id="game-vol" min="0" max="1" step="0.01" value="0.5">
+    </div>
+
+    <div class="drag-item character" id="hero" data-editor-id="hero"><img src="${assets.hero}"></div>
+    <div class="drag-item character" id="boss" data-editor-id="boss"><img src="${assets.boss}"></div>
+
+    <div class="drag-item" id="q-container" data-editor-id="q">
+        <div id="question-text">Вопрос</div>
+        <div class="answers-grid" id="answers">
+            <button class="ans-btn">Ответ 1</button><button class="ans-btn">Ответ 2</button>
+        </div>
+    </div>
+
+    <div id="feedback">
+        <h1 id="fb-title"></h1>
+        <p style="color:#fff; font-size:24px;">${lText.result}</p>
+        <p style="color:#fff; font-size:24px;"><span id="fb-h-name">${lText.hero}</span>: <span id="fb-h-score">0</span> | <span id="fb-b-name">${lText.boss}</span>: <span id="fb-b-score">0</span></p>
+    </div>
+
+    <script>
+        const isDesignMode = ${isDesignMode};
+        const questions = ${JSON.stringify(questions)};
+        const correctAnswers = ${JSON.stringify(correct)};
+        const wrongAnswers = ${JSON.stringify(wrong)};
+        const isCountdown = ${getVal('timer-countdown')};
+        const totalTimer = ${getVal('timer-sec') || 1};
+        let time = isCountdown ? totalTimer : 0;
+        const ptsCor = ${getVal('pts-correct')}; const ptsWr = ${getVal('pts-wrong')};
+        const maxScoreTotal = ${maxScore};
+        const startHeroX = ${getVal('hero-x')}; const startBossX = ${getVal('boss-x')};
+        let currentQ = 0, heroScore = 0, bossScore = 0, timerInt;
+        
+        let hSize = ${getVal('hero-size')}; let bSize = ${getVal('boss-size')};
+        const divisor = ("${getVal('shrink-base')}" === 't' && isCountdown) ? totalTimer : (questions.length || 1);
+        let hShrinkStep = (hSize * 0.5) / divisor;
+        let bShrinkStep = (bSize * 0.5) / divisor;
+        const stepSizeX = (Math.abs(startBossX - startHeroX) - 10) / (questions.length || 1);
+        const hProjSpeed = ${getVal('h-proj-speed')};
+        const bProjSpeed = ${getVal('b-proj-speed')};
+
+        // Volume logic
+        document.getElementById('game-vol').addEventListener('input', (e) => {
+            let v = e.target.value;
+            document.getElementById('audio-bgm').volume = v;
+            document.getElementById('audio-cor').volume = v;
+            document.getElementById('audio-wr').volume = v;
+        });
+
+        if (isDesignMode) {
+            let activeDrag = null;
+            document.addEventListener('mousedown', e => { let item = e.target.closest('.drag-item'); if(item) activeDrag = item; });
+            document.addEventListener('mousemove', e => {
+                if(!activeDrag) return;
+                let x = (e.clientX / window.innerWidth) * 100, y = (e.clientY / window.innerHeight) * 100;
+                activeDrag.style.left = x + '%'; activeDrag.style.top = y + '%';
+            });
+            document.addEventListener('mouseup', () => {
+                if(activeDrag) {
+                    window.parent.postMessage({ type: 'updatePos', id: activeDrag.getAttribute('data-editor-id'), x: parseFloat(activeDrag.style.left).toFixed(1), y: parseFloat(activeDrag.style.top).toFixed(1) }, '*');
+                    activeDrag = null;
+                }
+            });
+        } 
+        else {
+            document.getElementById('start-btn').addEventListener('click', () => {
+                const hName = document.getElementById('name-hero').value;
+                const bName = document.getElementById('name-boss').value;
+                document.getElementById('disp-name-hero').innerText = hName;
+                document.getElementById('disp-name-boss').innerText = bName;
+                document.getElementById('fb-h-name').innerText = hName;
+                document.getElementById('fb-b-name').innerText = bName;
+
+                document.getElementById('start-title-disp').style.display = 'none';
+                document.getElementById('start-form').style.display = 'none';
+                document.getElementById('start-btn').style.display = 'none';
+                
+                const cdText = document.getElementById('start-countdown');
+                cdText.style.display = 'block';
+                let count = 5; cdText.innerText = count;
+                
+                let bgm = document.getElementById('audio-bgm'); 
+                bgm.volume = document.getElementById('game-vol').value;
+                if(bgm.src) bgm.play().catch(e=>{});
+
+                let cdInt = setInterval(() => {
+                    count--;
+                    if(count > 0) { cdText.innerText = count; } 
+                    else { clearInterval(cdInt); document.getElementById('start-screen').style.display = 'none'; init(); }
+                }, 1000);
+            });
+
+            function init() {
+                if(questions.length === 0) return;
+                timerInt = setInterval(() => {
+                    if(isCountdown) { time--; if(time<=0){time=0; endGame();} } else { time++; }
+                    document.getElementById('ui-timer').innerText = time;
+                }, 1000);
+                showQuestion();
+            }
+
+            function showQuestion() {
+                if(currentQ >= questions.length) { endGame(); return; }
+                document.getElementById('question-text').innerText = questions[currentQ];
+                let answers = [{text: correctAnswers[currentQ], isCorrect: true}];
+                let wrongs = (wrongAnswers[currentQ] || "Ошибка 1, Ошибка 2").split(',').map(s => s.trim());
+                wrongs.forEach(w => answers.push({text: w, isCorrect: false}));
+                answers.sort(() => 0.5 - Math.random());
+                const ansContainer = document.getElementById('answers');
+                ansContainer.innerHTML = '';
+                answers.forEach(ans => {
+                    let btn = document.createElement('button'); btn.className = 'ans-btn'; btn.innerText = ans.text;
+                    btn.onclick = () => handleAnswer(ans.isCorrect);
+                    ansContainer.appendChild(btn);
+                });
+            }
+
+            function createExplosion(x, y, color) {
+                const exp = document.createElement('div');
+                exp.className = 'explosion';
+                exp.style.left = x + '%'; exp.style.top = y + '%'; exp.style.background = color;
+                exp.style.boxShadow = '0 0 30px 15px ' + color;
+                document.body.appendChild(exp); setTimeout(() => exp.remove(), 400);
+            }
+
+            function fireProjectile(isHeroFiring) {
+                const proj = document.createElement('img');
+                const speed = isHeroFiring ? hProjSpeed : bProjSpeed;
+                proj.style.transition = \`left \${speed}s linear, top \${speed}s linear\`;
+                if (isHeroFiring) {
+                    proj.src = "${assets.hProj}";
+                    proj.className = "projectile";
+                    proj.style.width = "${getVal('h-proj-size')}%"; proj.style.filter = "drop-shadow(0 0 15px ${getVal('h-proj-color')})";
+                } else {
+                    proj.src = "${assets.bProj}";
+                    proj.className = "projectile";
+                    proj.style.width = "${getVal('b-proj-size')}%"; proj.style.filter = "drop-shadow(0 0 15px ${getVal('b-proj-color')})";
+                }
+                
+                const hEl = document.getElementById('hero');
+                const bEl = document.getElementById('boss');
+                const startX = isHeroFiring ? parseFloat(hEl.style.left || startHeroX) : parseFloat(bEl.style.left || startBossX);
+                const startY = isHeroFiring ? parseFloat('${getVal('hero-y')}') : parseFloat('${getVal('boss-y')}');
+                const targetX = isHeroFiring ? parseFloat(bEl.style.left || startBossX) : parseFloat(hEl.style.left || startHeroX);
+                const targetY = isHeroFiring ? parseFloat('${getVal('boss-y')}') : parseFloat('${getVal('hero-y')}');
+
+                proj.style.left = startX + '%'; proj.style.top = startY + '%';
+                document.body.appendChild(proj);
+                setTimeout(() => { proj.style.left = targetX + '%'; proj.style.top = targetY + '%'; }, 50);
+                return new Promise(res => {
+                    setTimeout(() => {
+                        proj.remove();
+                        if (isHeroFiring) {
+                            createExplosion(targetX, targetY, "${getVal('h-proj-color')}");
+                            bEl.classList.add('flinch'); bSize = Math.max(10, bSize - bShrinkStep); bEl.style.width = bSize + '%';
+                            setTimeout(() => bEl.classList.remove('flinch'), 400);
+                        } else {
+                            createExplosion(targetX, targetY, "${getVal('b-proj-color')}");
+                            hEl.classList.add('flinch'); hSize = Math.max(10, hSize - hShrinkStep); hEl.style.width = hSize + '%';
+                            setTimeout(() => hEl.classList.remove('flinch'), 400);
+                        }
+                        res();
+                    }, speed * 1000);
+                });
+            }
+
+            async function handleAnswer(isCorrect) {
+                document.querySelectorAll('.ans-btn').forEach(b=>b.style.pointerEvents='none');
+                let snd = document.getElementById(isCorrect ? 'audio-cor' : 'audio-wr');
+                snd.volume = document.getElementById('game-vol').value;
+                if(snd.src) { snd.currentTime = 0; snd.play().catch(e=>{}); }
+
+                await fireProjectile(isCorrect);
+                if(isCorrect) {
+                    heroScore += ptsCor;
+                    document.getElementById('h-score').innerText = heroScore;
+                    document.getElementById('hero-fill').style.width = Math.min((heroScore / maxScoreTotal * 100), 100) + '%';
+                    let currentX = parseFloat(document.getElementById('hero').style.left || startHeroX);
+                    document.getElementById('hero').style.left = (currentX + stepSizeX) + '%';
+                } else {
+                    bossScore += ptsWr;
+                    document.getElementById('b-score').innerText = bossScore;
+                    document.getElementById('boss-fill').style.width = Math.min((bossScore / maxScoreTotal * 100), 100) + '%';
+                    let currentX = parseFloat(document.getElementById('boss').style.left || startBossX);
+                    document.getElementById('boss').style.left = (currentX - stepSizeX) + '%';
+                }
+                
+                currentQ++;
+                setTimeout(showQuestion, 400);
+            }
+
+            function endGame() {
+                clearInterval(timerInt);
+                document.getElementById('q-container').style.display = 'none';
+                const fb = document.getElementById('feedback'); const title = document.getElementById('fb-title');
+                if(heroScore >= bossScore) { 
+                    title.innerText = "${getVal('win-text')}";
+                    title.style.color = "${getVal('win-color')}";
+                    title.style.fontFamily = "${getVal('win-font')}";
+                    title.style.fontSize = "${getVal('win-size')}px";
+                } 
+                else { 
+                    title.innerText = "${getVal('lose-text')}";
+                    title.style.color = "${getVal('lose-color')}";
+                    title.style.fontFamily = "${getVal('lose-font')}";
+                    title.style.fontSize = "${getVal('lose-size')}px";
+                }
+                
+                document.getElementById('fb-h-score').innerText = heroScore;
+                document.getElementById('fb-b-score').innerText = bossScore;
+                fb.style.display = 'flex';
+            }
+        }
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function updateOutputCodeOnly() {
+            const html = generateGameHTML(false);
+            const safeHtml = html.replace(/'/g, "&apos;");
+            const geniallyCode = `<div style="width: 100%; display: flex; justify-content: center; background: transparent;"><iframe style="width: 100%; min-width: 800px; height: 600px; border: none; border-radius: 10px;"
+            srcdoc='${safeHtml}'></iframe></div>`;
+            document.getElementById('output-code').value = geniallyCode;
+        }
+
+        function updatePreview() {
+            const mode = document.querySelector('input[name="mode"]:checked').value;
+            const html = generateGameHTML(mode === 'design');
+            const iframe = document.getElementById('game-preview');
+            iframe.srcdoc = html;
+            updateOutputCodeOnly();
+        }
+
+        document.getElementById('copy-btn').addEventListener('click', () => {
+            const code = document.getElementById('output-code');
+            code.select(); document.execCommand('copy');
+            const btn = document.getElementById('copy-btn');
+            btn.innerText = 'Скопировано!'; btn.style.backgroundColor = '#fff';
+            setTimeout(() => { btn.innerText = 'Копировать iframe'; btn.style.backgroundColor = 'var(--accent)'; }, 2000);
+        });
+
+        // Функция скачивания HTML игры
+        document.getElementById('download-html-btn').addEventListener('click', () => {
+            const htmlContent = generateGameHTML(false);
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'BossBattle_Game.html';
+            a.click();
+            URL.revokeObjectURL(a.href);
+        });
+
+        document.getElementById('btn-save').addEventListener('click', () => {
+            let data = { inputs: {}, assets: assets };
+            document.querySelectorAll('input:not([type="file"]), textarea, select').forEach(el => {
+                if(el.id) data.inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+            });
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+            a.download = 'BossBattle_Config_PRO_MAX.json'; a.click();
+        });
+
+        document.getElementById('file-load').addEventListener('change', (e) => {
+            const file = e.target.files[0]; if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    assets = data.assets || assets;
+                    if(data.inputs) {
+                        for(let id in data.inputs) {
+                            let el = document.getElementById(id);
+                            if(el) {
+                                if(el.type === 'checkbox') el.checked = data.inputs[id];
+                                else el.value = data.inputs[id];
+                            }
+                        }
+                    }
+                    updateEditorLang(); // applying loaded language
+                    updatePreview();
+                } catch(err) { alert("Ошибка чтения файла JSON!"); }
+            };
+            reader.readAsText(file);
+        });
+
+        // Init
+        updateEditorLang();
+    </script>
+</body>
+</html>
